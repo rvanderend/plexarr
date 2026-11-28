@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Releases Sonarr and Radarr can import:** a file whose name only matches the title on the friend's Plex (such as "Het Gouden Uur" for *The Golden Hour (2022)*) is now offered under the title Sonarr or Radarr uses. They grabbed such releases by ID and then refused to import them ("matched to series by ID").
 - Activity shows one line per Bazarr subtitle search. Bazarr asks again by title when the IMDb search finds nothing, so each search used to appear twice.
 
 ## 0.4.0

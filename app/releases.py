@@ -76,49 +76,56 @@ def _clean(title: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', " ", title)).strip()
 
 
-async def _movie_title(row) -> tuple[str, bool]:
+async def _movie_title(row) -> tuple[str, bool, bool]:
     names = {norm(row["title"]), norm(row["original_title"])} - {""}
+    known = await RADARR.movie(row["tmdb"], row["imdb"])
     rest = ""
     for cand in _candidates(row):
         p = await RADARR.parse(cand)
         info = p.get("parsedMovieInfo") or {}
         q = ((info.get("quality") or {}).get("quality") or {})
         source_ok = q.get("source") not in UNKNOWN_SOURCES or EXPLICIT_TV.search(cand)
-        title_ok = ((p.get("movie") or {}).get("tmdbId") == row["tmdb"] and row["tmdb"]) or \
+        # Radarr only imports a name it links to the movie itself; one it grabbed by ID alone stays importBlocked.
+        title_ok = (p.get("movie") or {}).get("tmdbId") == known["tmdbId"] if known else \
             any(norm(t) in names for t in info.get("movieTitles") or [])
         if title_ok and source_ok:
-            return cand, False
+            return cand, False, bool(known)
         if title_ok and info.get("year") in (row["year"], None, 0) and q.get("resolution"):
-            return _with_source(cand, row), True
+            return _with_source(cand, row), True, bool(known)
         if not rest and source_ok:
             # Keep what comes after the year: "WAVE (2016) x264 1080p Bluray" -> "x264 1080p Bluray"
             m = re.search(r"(?:19|20)\d{2}\)?[ ._-]+(.+)$", cand)
             rest = m.group(1) if m else ""
     rest = rest or _media_tokens(row)
-    year = f" ({row['year']})" if row["year"] else ""
-    return _clean(f"{row['title']}{year} {rest}"), True
+    name, year = (known["title"], known.get("year")) if known else (row["title"], row["year"])
+    year = f" ({year})" if year else ""
+    return _clean(f"{name}{year} {rest}"), True, bool(known)
 
 
-async def _episode_title(row) -> tuple[str, bool]:
+async def _episode_title(row) -> tuple[str, bool, bool]:
     names = {norm(row["title"]), norm(row["original_title"])} - {""}
+    known = (await SONARR.series()).get(row["tvdb"]) if row["tvdb"] else None
     rest = ""
     for cand in _candidates(row):
         p = await SONARR.parse(cand)
         info = p.get("parsedEpisodeInfo") or {}
         q = ((info.get("quality") or {}).get("quality") or {})
         source_ok = q.get("source") not in UNKNOWN_SOURCES or EXPLICIT_TV.search(cand)
-        series_ok = ((p.get("series") or {}).get("tvdbId") == row["tvdb"] and row["tvdb"]) or \
+        # Sonarr only imports a name it links to the series itself ("Het Gouden Uur" for The Golden Hour (2022)
+        # was grabbed by TVDB ID and then stayed importBlocked), so the Plex title is only enough for unknown series.
+        series_ok = (p.get("series") or {}).get("tvdbId") == row["tvdb"] if known else \
             norm(info.get("seriesTitle")) in names
         ep_ok = info.get("seasonNumber") == row["season"] and row["episode"] in (info.get("episodeNumbers") or [])
         if series_ok and ep_ok and source_ok:
-            return cand, False
+            return cand, False, bool(known)
         if series_ok and ep_ok and q.get("resolution"):
-            return _with_source(cand, row), True
+            return _with_source(cand, row), True, bool(known)
         if not rest and source_ok:
             m = re.search(r"S\d{1,2}E\d{1,3}(?:-?E\d{1,3})*[ ._-]+(.+)$", cand, re.I)
             rest = m.group(1) if m else ""
     rest = rest or _media_tokens(row)
-    return _clean(f"{row['title']} S{row['season']:02d}E{row['episode']:02d} {rest}"), True
+    name = known["title"] if known else row["title"]
+    return _clean(f"{name} S{row['season']:02d}E{row['episode']:02d} {rest}"), True, bool(known)
 
 
 async def title(row) -> tuple[str, bool]:
@@ -126,11 +133,15 @@ async def title(row) -> tuple[str, bool]:
     key = (row["server"], row["part_id"])
     if key not in _titles:
         try:
-            _titles[key] = await (_movie_title(row) if row["kind"] == "movie" else _episode_title(row))
+            name, synthetic, known = await (_movie_title(row) if row["kind"] == "movie" else _episode_title(row))
         except ArrError as e:
             log.warning("parse: %s", e)
             stem = _candidates(row)[0] if _candidates(row) else row["title"]
             return stem, False
+        if not known:
+            # Not in Sonarr/Radarr yet: once it is added, the title has to be checked against it again.
+            return name, synthetic
+        _titles[key] = name, synthetic
     return _titles[key]
 
 
