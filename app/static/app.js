@@ -127,7 +127,7 @@ async function renderLibrary() {
       <section class="ringcard" id="lib-stats"></section>
       <div class="lib-controls">
         <div class="lib-search">
-          <label class="field">${I.search}<input id="q" type="search" placeholder="${t('lib.search')}" aria-label="${t('lib.search')}" value="${esc(f.q)}" autocomplete="off"></label>
+          <label class="field lg">${I.search}<input id="q" type="search" placeholder="${t('lib.search')}" aria-label="${t('lib.search')}" value="${esc(f.q)}" autocomplete="off"></label>
           <button class="icon-btn lg" id="refresh-btn" aria-label="${t('lib.refresh')}" title="${t('lib.refresh')}">${I.refresh}</button>
         </div>
         <div class="seg seg-full" id="type-seg">
@@ -360,10 +360,10 @@ function renderDetail() {
 function movieBody(d) {
   const mine = d.mine;
   const mineHtml = !mine
-    ? `<p class="help muted">${t('detail.notInRadarr')}</p>`
+    ? `<span class="muted">${t('detail.notInRadarr')}</span>`
     : mine.hasFile
       ? `<dl class="kv"><dt>${t('detail.quality')}</dt><dd>${esc(mine.quality || '–')}</dd><dt>${t('detail.size')}</dt><dd>${bytes(mine.size)}</dd><dt>${t('detail.file')}</dt><dd class="mono">${esc(mine.file)}</dd></dl>`
-      : `<p class="help"><span class="badge warn">${t('mine.missing')}</span> ${mine.monitored ? t('detail.wanted') : t('detail.unmonitored')}</p>`;
+      : `<div><span class="badge warn">${t('mine.missing')}</span> ${mine.monitored ? t('detail.wanted') : t('detail.unmonitored')}</div>`;
   const versions = d.versions.map((v) => `
     <div class="file">
       <span class="badge">${resLabel(v.res)}</span>
@@ -405,11 +405,11 @@ function showBody(d) {
         </div>
         <div class="sz">${e.mine && !e.mine.hasFile ? `<button class="btn sm" data-fetch="episode" data-season="${s.season}" data-episode="${e.episode}">${I.download}</button>` : ''}</div>
       </div>`).join('');
-    return `<details class="card season" ${d.seasons.length === 1 ? 'open' : ''}>
+    return `<details class="card fold" ${d.seasons.length === 1 ? 'open' : ''}>
       <summary>${I.chev.replace("<svg", "<svg class=\"chev\"")}<span>${s.season === 0 ? t('detail.specials') : t('detail.season', { n: s.season })}</span>
         <span class="right">${t('lib.episodes', { n: s.episodes.length })} · ${bytes(size)}${lack ? ` · <span class="good">${t('detail.lack', { n: lack })}</span>` : ''}</span></summary>
       ${lack && mine ? `<div style="padding:0 14px 12px"><button class="btn sm primary" data-fetch="season" data-season="${s.season}">${I.download} ${t('detail.fetchSeason', { n: lack })}</button></div>` : ''}
-      <div class="files">${rows}</div>
+      <div class="body">${rows}</div>
     </details>`;
   }).join('');
   return `
@@ -621,7 +621,7 @@ async function renderActivity() {
   const cls = { done: 'good', failed: 'bad', grab: 'accent', search: '', sweep: 'warn', request: 'accent', setup: '', subtitles: '' };
   v.innerHTML = `
     <h1 class="page">${t('act.title')}</h1><p class="page-sub">${t('act.sub')}</p>
-    ${ev.length ? `<div class="card">${ev.map((e) => { const [line, sub] = eventText(e); return `<div class="hrow">
+    ${ev.length ? `<div class="card">${ev.map((e) => { const [line, sub] = eventText(e); return `<div class="list-row">
       <div style="min-width:0"><div class="t" style="font-weight:550">${esc(line)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>
       <div class="r"><span class="badge ${cls[e.kind] ?? ''}">${t('ev.' + e.kind)}</span><br><span class="muted">${when(e.at)}</span></div>
     </div>`; }).join('')}</div>` : `<div class="empty">${I.activity}<p>${t('act.none')}</p></div>`}`;

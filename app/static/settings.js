@@ -44,7 +44,7 @@ export async function renderSettings(S) {
     ['download', t('set.download')], ['login', t('set.login')]];
   v.innerHTML = `
     <h1 class="page">${t('nav.settings')}</h1><p class="page-sub">${t('set.sub')}</p>
-    <nav class="set-nav">${sections.map(([id, l]) => `<a href="#/settings" data-to="${id}">${l}</a>`).join('')}</nav>
+    <nav class="pills set-nav">${sections.map(([id, l]) => `<a href="#/settings" data-to="${id}">${l}</a>`).join('')}</nav>
     <div class="settings">
       <section class="card" id="sec-plex">
         <h3>Plex</h3><p class="help">${t('set.plexHelp')}</p>
